@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注音大挑戰 - 三段式版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #ecfeff;
+            touch-action: manipulation;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-symbol {
+            transition: transform 0.1s, box-shadow 0.1s;
+            user-select: none;
+        }
+        
+        .btn-symbol:active { transform: scale(0.95); }
+
+        .selected-btn {
+            ring-width: 4px;
+            ring-opacity: 1;
+            font-weight: 900;
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .type-initial.selected-btn { --tw-ring-color: #dc2626; background-color: #fef2f2; border-color: #b91c1c; }
+        .type-medial.selected-btn { --tw-ring-color: #2563eb; background-color: #eff6ff; border-color: #1d4ed8; }
+        .type-final.selected-btn { --tw-ring-color: #2563eb; background-color: #eff6ff; border-color: #1d4ed8; }
+        .type-tone.selected-btn { --tw-ring-color: #16a34a; background-color: #f0fdf4; border-color: #15803d; }
+
+        .input-active {
+            border-width: 4px !important;
+            transform: scale(1.02);
+            z-index: 20;
+        }
+        .active-red { border-color: #ef4444 !important; background-color: #fef2f2 !important; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.2); }
+        .active-blue { border-color: #3b82f6 !important; background-color: #eff6ff !important; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2); }
+
+        .zhuyin-font { font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif; }
+
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+            60% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .anim-pop { animation: popIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+        
+        #feedbackOverlay { backdrop-filter: blur(8px); }
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="min-h-screen p-2 flex flex-col justify-center overflow-hidden">
+
+    <!-- Feedback Layer -->
+    <div id="feedbackOverlay" onclick="closeFeedback()" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-center bg-black/50 transition-opacity cursor-pointer">
+        <div id="feedbackCard" class="bg-white rounded-[2rem] p-8 text-center shadow-2xl max-w-sm w-11/12 transform transition-all duration-300 border-4 border-white">
+            <div id="feedbackIcon" class="text-9xl mb-6"></div>
+            <h2 id="feedbackTitle" class="text-5xl font-black mb-4"></h2>
+            <p id="feedbackText" class="text-3xl text-gray-600 font-bold"></p>
+        </div>
+    </div>
+
+    <div class="max-w-[1800px] w-full mx-auto flex flex-col lg:flex-row gap-2 h-[98vh]">
+        
+        <!-- Left Panel: Answer Area (Top, Middle, Bottom) -->
+        <div class="w-full lg:w-[25%] flex flex-col gap-2 h-full">
+            <div class="flex justify-between items-center bg-white p-3 rounded-2xl shadow-sm">
+                <h1 class="text-xl font-bold text-slate-700">🎈 注音大挑戰</h1>
+                <div id="scoreBoard" class="hidden bg-yellow-400 text-yellow-950 px-3 py-0.5 rounded-full font-black text-lg shadow-lg">
+                    ⭐ <span id="scoreVal">0</span>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-[1.5rem] shadow-xl p-3 border-4 border-indigo-100 relative flex-grow flex flex-col justify-center overflow-hidden">
+                <div id="gameHint" class="hidden absolute top-2 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-4 py-1 rounded-full text-base font-bold shadow-md animate-pulse z-30">
+                    👂 請仔細聽！
+                </div>
+
+                <div class="flex-grow flex flex-col gap-1 bg-slate-50 rounded-2xl border-2 border-slate-200 p-2 relative">
+                    <!-- Top: Initial -->
+                    <div id="dispInitial" onclick="setActiveFocus('initial')" class="cursor-pointer transition-all duration-200 text-7xl xl:text-8xl font-black text-red-600 zhuyin-font h-[32%] w-full flex items-center justify-center rounded-xl bg-white shadow-sm border-2 border-slate-100 relative">
+                        -
+                        <span class="absolute top-1 left-2 text-[10px] text-gray-300">聲母</span>
+                    </div>
+                    <!-- Middle: Medial -->
+                    <div id="dispMedial" onclick="setActiveFocus('medial')" class="cursor-pointer transition-all duration-200 text-7xl xl:text-8xl font-black text-blue-600 zhuyin-font h-[32%] w-full flex items-center justify-center rounded-xl bg-white shadow-sm border-2 border-slate-100 relative">
+                        -
+                        <span class="absolute top-1 left-2 text-[10px] text-gray-300">介音</span>
+                    </div>
+                    <!-- Bottom: Final -->
+                    <div id="dispFinal" onclick="setActiveFocus('final')" class="cursor-pointer transition-all duration-200 text-7xl xl:text-8xl font-black text-blue-600 zhuyin-font h-[32%] w-full flex items-center justify-center rounded-xl bg-white shadow-sm border-2 border-slate-100 relative">
+                        -
+                        <span class="absolute top-1 left-2 text-[10px] text-gray-300">韻母</span>
+                    </div>
+                    <!-- Right: Tone -->
+                    <div id="dispTone" class="absolute right-4 top-1/2 transform -translate-y-1/2 text-[5rem] xl:text-[6rem] font-black text-green-600 zhuyin-font pointer-events-none"> </div>
+                </div>
+
+                <div class="shrink-0 flex flex-col gap-2 mt-3">
+                    <div id="gameControls" class="hidden flex flex-col gap-2">
+                        <div class="flex gap-2">
+                            <button onclick="playTargetSound()" class="flex-1 bg-yellow-400 text-white font-bold py-3 rounded-xl shadow-[0_3px_0_rgb(202,138,4)]">🔊 重聽</button>
+                            <button onclick="skipQuestion()" class="flex-1 bg-sky-400 text-white font-bold py-3 rounded-xl shadow-[0_3px_0_rgb(14,116,144)]">⏭️ 跳過</button>
+                        </div>
+                        <button onclick="checkAnswer()" class="w-full bg-green-500 text-white font-bold py-4 rounded-xl shadow-[0_4px_0_rgb(21,128,61)] text-2xl tracking-widest">✅ 確 定</button>
+                    </div>
+
+                    <div id="practiceControls" class="flex gap-2">
+                        <button onclick="playCurrent()" class="flex-1 bg-blue-500 text-white font-bold py-4 rounded-xl shadow-[0_4px_0_rgb(37,99,235)] text-xl">🔊 聽拼音</button>
+                        <button onclick="resetSelection()" class="flex-1 bg-gray-200 text-gray-600 font-bold py-4 rounded-xl shadow-[0_4px_0_rgb(156,163,175)] text-xl">清除</button>
+                    </div>
+                    
+                    <button id="gameModeBtn" onclick="toggleGameMode()" class="text-indigo-500 font-bold py-1 text-sm w-full mt-1">👉 切換模式</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Keyboard Area -->
+        <div class="w-full lg:w-[75%] bg-white rounded-[1.5rem] shadow-xl p-2 border-t-8 border-indigo-400 flex flex-col gap-2 h-full">
+            <div class="flex-grow overflow-y-auto">
+                <h3 class="text-slate-400 font-bold mb-1 text-xs px-2 uppercase tracking-tighter">聲母 Initials (Red)</h3>
+                <div id="initialsContainer" class="grid grid-cols-4 sm:grid-cols-7 gap-1 mb-4"></div>
+                
+                <h3 class="text-slate-400 font-bold mb-1 text-xs px-2 uppercase tracking-tighter">韻母 Finals (Blue)</h3>
+                <div id="finalsContainer" class="grid grid-cols-4 sm:grid-cols-6 gap-1"></div>
+            </div>
+
+            <div class="border-t pt-2 bg-white shrink-0 pb-1">
+                <h3 class="text-green-600 font-bold mb-1 text-xs px-2 uppercase tracking-tighter">聲調 Tones (Green)</h3>
+                <div id="tonesContainer" class="grid grid-cols-5 gap-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const initials = ['ㄅ','ㄆ','ㄇ','ㄈ','ㄉ','ㄊ','ㄋ','ㄌ','ㄍ','ㄎ','ㄏ','ㄐ','ㄑ','ㄒ','ㄓ','ㄔ','ㄕ','ㄖ','ㄗ','ㄘ','ㄙ'];
+        const medials = ['ㄧ','ㄨ','ㄩ'];
+        const simpleFinals = ['ㄚ','ㄛ','ㄜ','ㄝ','ㄞ','ㄟ','ㄠ','ㄡ','ㄢ','ㄣ','ㄤ','ㄥ','ㄦ'];
+        const tones = [
+            { id: 1, label: '一聲', symbol: '' },
+            { id: 2, label: '二聲', symbol: 'ˊ' },
+            { id: 3, label: '三聲', symbol: 'ˇ' },
+            { id: 4, label: '四聲', symbol: 'ˋ' },
+            { id: 5, label: '輕聲', symbol: '˙' }
+        ];
+        
+        // Data updated to 3-part structure: [Initial, Medial, Final, Tone, Character]
+        const questionBank = [
+            ['ㄅ', null, 'ㄚ', 1, '八'], ['ㄇ', null, 'ㄚ', 1, '媽'], ['ㄇ', null, 'ㄚ', 3, '馬'], 
+            ['ㄏ', null, 'ㄠ', 3, '好'], ['ㄋ', 'ㄧ', null, 3, '你'], ['ㄨ', null, 'ㄛ', 3, '我'], 
+            ['ㄒ', 'ㄧ', null, 1, '西'], ['ㄒ', 'ㄧ', 'ㄠ', 3, '小'], ['ㄋ', 'ㄧ', 'ㄠ', 3, '鳥'],
+            ['ㄏ', 'ㄨ', 'ㄚ', 1, '花'], ['ㄕ', 'ㄨ', 'ㄟ', 3, '水'], ['ㄌ', 'ㄧ', 'ㄢ', 2, '連'],
+            ['ㄅ', 'ㄧ', 'ㄠ', 1, '標'], ['ㄑ', 'ㄧ', 'ㄡ', 1, '秋'], ['ㄒ', null, 'ㄩㄝ', 2, '學'],
+            ['ㄙ', null, 'ㄢ', 1, '三'], ['ㄓ', null, 'ㄨ', 1, '豬'], ['ㄐ', 'ㄧ', null, 1, '雞']
+        ];
+
+        let selectedInitial = null, selectedMedial = null, selectedFinal = null, selectedTone = tones[0];
+        let activeInput = 'initial', isGameMode = false, score = 0;
+        let targetQ = null;
+
+        function init() {
+            const initCont = document.getElementById('initialsContainer');
+            initials.forEach(val => createBtn(initCont, val, 'initial'));
+            
+            const finalCont = document.getElementById('finalsContainer');
+            // Medials in blue area too, but handle as medial
+            medials.forEach(val => createBtn(finalCont, val, 'medial'));
+            simpleFinals.forEach(val => createBtn(finalCont, val, 'final'));
+
+            renderTones();
+            updateDisplay();
+        }
+
+        function createBtn(container, val, type) {
+            const btn = document.createElement('button');
+            const isRed = type === 'initial';
+            btn.className = `btn-symbol h-16 md:h-20 text-3xl md:text-5xl rounded-xl font-bold border shadow-sm flex items-center justify-center ${isRed ? 'bg-red-50 text-red-600 border-red-100 type-initial' : 'bg-blue-50 text-blue-600 border-blue-100 type-final'}`;
+            btn.innerText = val;
+            btn.onclick = () => handleInput(val, type);
+            btn.dataset.value = val;
+            btn.dataset.type = type;
+            container.appendChild(btn);
+        }
+
+        function renderTones() {
+            const container = document.getElementById('tonesContainer');
+            tones.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = `btn-symbol h-16 text-3xl rounded-xl font-bold border bg-green-50 text-green-700 border-green-100 type-tone flex items-center justify-center`;
+                btn.innerText = item.symbol || '—';
+                btn.onclick = () => { selectedTone = item; updateDisplay(); if(!isGameMode && item.symbol) speak(item.label); };
+                btn.dataset.value = item.id;
+                container.appendChild(btn);
+            });
+        }
+
+        function handleInput(val, type) {
+            if (type === 'initial') {
+                selectedInitial = (selectedInitial === val) ? null : val;
+                if (selectedInitial) activeInput = 'medial';
+            } else if (type === 'medial') {
+                selectedMedial = (selectedMedial === val) ? null : val;
+                if (selectedMedial) activeInput = 'final';
+            } else {
+                selectedFinal = (selectedFinal === val) ? null : val;
+            }
+            if(!isGameMode) speak(val);
+            updateDisplay();
+        }
+
+        function setActiveFocus(type) { activeInput = type; updateDisplay(); }
+
+        function updateDisplay() {
+            document.getElementById('dispInitial').innerHTML = (selectedInitial || '-') + '<span class="absolute top-1 left-2 text-[10px] text-gray-300">上</span>';
+            document.getElementById('dispMedial').innerHTML = (selectedMedial || '-') + '<span class="absolute top-1 left-2 text-[10px] text-gray-300">中</span>';
+            document.getElementById('dispFinal').innerHTML = (selectedFinal || '-') + '<span class="absolute top-1 left-2 text-[10px] text-gray-300">下</span>';
+            document.getElementById('dispTone').innerText = selectedTone.symbol;
+
+            const els = {
+                initial: document.getElementById('dispInitial'),
+                medial: document.getElementById('dispMedial'),
+                final: document.getElementById('dispFinal')
+            };
+            Object.values(els).forEach(el => el.classList.remove('input-active', 'active-red', 'active-blue'));
+            const activeEl = els[activeInput];
+            activeEl.classList.add('input-active', activeInput === 'initial' ? 'active-red' : 'active-blue');
+
+            document.querySelectorAll('.btn-symbol').forEach(b => {
+                const v = b.dataset.value;
+                const t = b.dataset.type;
+                b.classList.remove('selected-btn');
+                if ((t === 'initial' && v === selectedInitial) || (t === 'medial' && v === selectedMedial) || (t === 'final' && v === selectedFinal) || (b.classList.contains('type-tone') && v == selectedTone.id)) {
+                    b.classList.add('selected-btn');
+                }
+            });
+        }
+
+        function resetSelection() {
+            selectedInitial = null; selectedMedial = null; selectedFinal = null; selectedTone = tones[0];
+            activeInput = 'initial'; updateDisplay();
+        }
+
+        function speak(text) {
+            if (!text || !window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'zh-TW'; u.rate = 0.8;
+            window.speechSynthesis.speak(u);
+        }
+
+        function playSequence(parts) {
+            window.speechSynthesis.cancel();
+            const filtered = parts.filter(p => p);
+            // Full combination
+            const full = filtered.join('');
+            const speakList = [...filtered, full];
+            if(targetQ && isGameMode) speakList.push(targetQ[4]);
+
+            speakList.forEach((t, i) => {
+                const u = new SpeechSynthesisUtterance(t);
+                u.lang = 'zh-TW'; u.rate = 0.7;
+                window.speechSynthesis.speak(u);
+            });
+        }
+
+        function playCurrent() { playSequence([selectedInitial, selectedMedial, selectedFinal]); }
+        function playTargetSound() { if(targetQ) playSequence([targetQ[0], targetQ[1], targetQ[2]]); }
+
+        function toggleGameMode() {
+            isGameMode = !isGameMode;
+            document.getElementById('gameControls').classList.toggle('hidden', !isGameMode);
+            document.getElementById('practiceControls').classList.toggle('hidden', isGameMode);
+            document.getElementById('scoreBoard').classList.toggle('hidden', !isGameMode);
+            document.getElementById('gameHint').classList.toggle('hidden', !isGameMode);
+            document.getElementById('gameModeBtn').innerText = isGameMode ? "👈 返回練習" : "👉 切換測驗";
+            if (isGameMode) { score = 0; document.getElementById('scoreVal').innerText = score; nextQuestion(); }
+            else resetSelection();
+        }
+
+        function nextQuestion() {
+            resetSelection(); closeFeedback();
+            targetQ = questionBank[Math.floor(Math.random() * questionBank.length)];
+            setTimeout(playTargetSound, 600);
+        }
+
+        function skipQuestion() { nextQuestion(); }
+
+        function checkAnswer() {
+            const isI = (selectedInitial === targetQ[0]);
+            const isM = (selectedMedial === targetQ[1]);
+            const isF = (selectedFinal === targetQ[2]);
+            const isT = (selectedTone.id === targetQ[3]);
+
+            if (isI && isM && isF && isT) {
+                score += 10; document.getElementById('scoreVal').innerText = score;
+                showFeedback(true, targetQ[4]);
+                setTimeout(nextQuestion, 2500);
+            } else {
+                showFeedback(false);
+                setTimeout(() => { closeFeedback(); playTargetSound(); }, 2000);
+            }
+        }
+
+        function showFeedback(isSuccess, char = '') {
+            const overlay = document.getElementById('feedbackOverlay');
+            const card = document.getElementById('feedbackCard');
+            overlay.classList.remove('hidden');
+            card.className = "bg-white rounded-[2rem] p-8 text-center shadow-2xl max-w-sm w-11/12 anim-pop border-4 border-white";
+            
+            document.getElementById('feedbackIcon').innerText = isSuccess ? '🌟' : '🥺';
+            document.getElementById('feedbackTitle').innerText = isSuccess ? "答對了！" : "再試試看";
+            document.getElementById('feedbackTitle').className = `text-5xl font-black mb-4 ${isSuccess ? 'text-yellow-500' : 'text-blue-400'}`;
+            document.getElementById('feedbackText').innerText = isSuccess ? `是「${char}」` : "聽聽看少了什麼？";
+        }
+
+        function closeFeedback() { document.getElementById('feedbackOverlay').classList.add('hidden'); }
+
+        init();
+    </script>
+</body>
+</html>
